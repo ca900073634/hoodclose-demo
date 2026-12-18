@@ -1,1070 +1,282 @@
 
-import { useState, type ChangeEvent } from "react";
+import { useEffect, useState } from "react";
 import {
-  ClipboardCheck,
+  ArrowRight,
   Camera,
+  CheckCircle2,
+  ClipboardCheck,
   FileText,
-  Plus,
-  Trash2,
-  AlertTriangle,
-  Building2,
-  User,
-  MapPin,
-  CalendarDays,
-  ChevronRight,
-  Flame,
+  ShieldCheck,
 } from "lucide-react";
-import "./App.css";
-
-const inspectionItems = [
-  "Hood and plenum",
-  "Grease filters",
-  "Exhaust ductwork",
-  "Exhaust fan",
-  "Access panels",
-];
-
-type InspectionStatus =
-  | "pending"
-  | "pass"
-  | "deficiency"
-  | "not-applicable";
-
-type Deficiency = {
-  id: number;
-  inspectionArea: string;
-  description: string;
-  photoIds: string[];
-};
-
-type JobPhoto = {
-  id: string;
-  name: string;
-  url: string;
-};
+import JobCloseout from "./JobCloseout";
+import "./LandingPage.css";
 
 function App() {
-  const [customer, setCustomer] = useState("Sample Restaurant");
-  const [address, setAddress] = useState(
-    "123 Main Street, Salt Lake City, UT"
+  const [showDemo, setShowDemo] = useState(
+    () => window.location.hash === "#demo"
   );
-  const [technician, setTechnician] = useState("Alex Morgan");
-  const [serviceDate, setServiceDate] = useState("2026-12-18");
 
-  const [inspectionStatus, setInspectionStatus] = useState<
-    Record<string, InspectionStatus>
-  >({});
-
-  const [deficiencies, setDeficiencies] = useState<Deficiency[]>([]);
-  const [newDeficiency, setNewDeficiency] = useState("");
-  const [newDeficiencyArea, setNewDeficiencyArea] = useState(
-    inspectionItems[0]
-  );
-  const [selectedPhotoIds, setSelectedPhotoIds] = useState<string[]>([]);
-
-  const [photos, setPhotos] = useState<JobPhoto[]>([]);
-
-  const updateInspectionStatus = (
-    item: string,
-    status: InspectionStatus
-  ) => {
-    setInspectionStatus((current) => ({
-      ...current,
-      [item]: status,
-    }));
-  };
-
-  const getInspectionStatus = (item: string): InspectionStatus => {
-    return inspectionStatus[item] ?? "pending";
-  };
-
-  const getStatusLabel = (status: InspectionStatus) => {
-    switch (status) {
-      case "pass":
-        return "Pass";
-      case "deficiency":
-        return "Deficiency";
-      case "not-applicable":
-        return "Not applicable";
-      default:
-        return "Pending";
-    }
-  };
-
-  const toggleSelectedPhoto = (photoId: string) => {
-    setSelectedPhotoIds((current) =>
-      current.includes(photoId)
-        ? current.filter((id) => id !== photoId)
-        : [...current, photoId]
-    );
-  };
-
-  const addDeficiency = () => {
-    if (!newDeficiency.trim()) return;
-
-    const newItem: Deficiency = {
-      id: Date.now(),
-      inspectionArea: newDeficiencyArea,
-      description: newDeficiency.trim(),
-      photoIds: [...selectedPhotoIds],
+  useEffect(() => {
+    const handleHashChange = () => {
+      setShowDemo(window.location.hash === "#demo");
     };
 
-    setDeficiencies((current) => [...current, newItem]);
+    window.addEventListener("hashchange", handleHashChange);
 
-    setNewDeficiency("");
-    setSelectedPhotoIds([]);
-    setNewDeficiencyArea(inspectionItems[0]);
+    return () => {
+      window.removeEventListener("hashchange", handleHashChange);
+    };
+  }, []);
+
+  const openDemo = () => {
+    window.location.hash = "demo";
+    setShowDemo(true);
+    window.scrollTo(0, 0);
   };
 
-  const removeDeficiency = (id: number) => {
-    setDeficiencies((current) =>
-      current.filter((item) => item.id !== id)
+  const returnHome = () => {
+    window.history.pushState(
+      null,
+      "",
+      window.location.pathname + window.location.search
     );
+    setShowDemo(false);
+    window.scrollTo(0, 0);
   };
 
-  const handlePhotoUpload = async (
-    e: ChangeEvent<HTMLInputElement>
-  ) => {
-    const files = Array.from(e.target.files ?? []);
-
-    if (files.length === 0) return;
-
-    const newPhotos = await Promise.all(
-      files.map(
-        (file, index) =>
-          new Promise<JobPhoto>((resolve, reject) => {
-            const reader = new FileReader();
-
-            reader.onload = () => {
-              resolve({
-                id: `${file.name}-${file.lastModified}-${Date.now()}-${index}`,
-                name: file.name,
-                url: String(reader.result),
-              });
-            };
-
-            reader.onerror = () => reject(reader.error);
-
-            reader.readAsDataURL(file);
-          })
-      )
+  if (showDemo) {
+    return (
+      <div className="demo-page">
+        <div className="demo-return-bar">
+          <button className="demo-return-button" onClick={returnHome}>
+            <ArrowRight size={16} className="back-arrow" />
+            Back to HoodClose
+          </button>
+          <span className="demo-mode-label">INTERACTIVE PROTOTYPE</span>
+        </div>
+        <JobCloseout />
+      </div>
     );
-
-    setPhotos((current) => [...current, ...newPhotos]);
-
-    e.target.value = "";
-  };
-
-  const removePhoto = (id: string) => {
-    setPhotos((current) =>
-      current.filter((photo) => photo.id !== id)
-    );
-
-    setSelectedPhotoIds((current) =>
-      current.filter((photoId) => photoId !== id)
-    );
-
-    setDeficiencies((current) =>
-      current.map((item) => ({
-        ...item,
-        photoIds: item.photoIds.filter(
-          (photoId) => photoId !== id
-        ),
-      }))
-    );
-  };
-
-  const getPhotosForDeficiency = (item: Deficiency) => {
-    return photos.filter((photo) =>
-      item.photoIds.includes(photo.id)
-    );
-  };
-
-  const inspectedCount = inspectionItems.filter(
-    (item) => getInspectionStatus(item) !== "pending"
-  ).length;
-
-  const allInspected =
-    inspectedCount === inspectionItems.length;
-
-  const progress = Math.round(
-    (inspectedCount / inspectionItems.length) * 100
-  );
-
-  const formattedServiceDate = serviceDate
-    ? new Date(`${serviceDate}T12:00:00`).toLocaleDateString("en-US", {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-      })
-    : "Not selected";
-
-  const generalPhotos = photos.filter(
-    (photo) =>
-      !deficiencies.some((item) => item.photoIds.includes(photo.id))
-  );
-
-  const passCount = inspectionItems.filter(
-    (item) => getInspectionStatus(item) === "pass"
-  ).length;
-  const deficiencyCount = inspectionItems.filter(
-    (item) => getInspectionStatus(item) === "deficiency"
-  ).length;
-  const pendingCount = inspectionItems.filter(
-    (item) => getInspectionStatus(item) === "pending"
-  ).length;
+  }
 
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <div className="brand">
-          <div className="brand-icon">
-            <Flame size={22} />
+    <div className="landing-page">
+      <header className="landing-nav">
+        <a className="landing-brand" href="#" aria-label="HoodClose home">
+          <div className="landing-brand-icon">
+            <ShieldCheck size={23} />
           </div>
+          <span>Hood<span>Close</span></span>
+        </a>
 
-          <div>
-            <h1>HoodClose</h1>
-            <span>FIELD OPERATIONS</span>
-          </div>
-        </div>
+        <nav className="landing-nav-links">
+          <a href="#how-it-works">How it works</a>
+          <a href="#features">Features</a>
+          <button className="nav-demo-button" onClick={openDemo}>
+            Try the Demo <ArrowRight size={16} />
+          </button>
+        </nav>
+      </header>
 
-        <div className="sidebar-label">WORKSPACE</div>
-
-        <div className="nav-item active">
-          <ClipboardCheck size={18} />
-          <span>Job closeout</span>
-          <ChevronRight size={16} className="nav-chevron" />
-        </div>
-
-        <div className="sidebar-bottom">
-          <div className="demo-indicator">
-            <span className="status-dot" />
-            Prototype environment
-          </div>
-        </div>
-      </aside>
-
-      <main className="main-content">
-        <header className="topbar">
-          <div>
-            <div className="breadcrumb">
-              Workspace / Job closeout
+      <main>
+        <section className="landing-hero">
+          <div className="hero-content">
+            <div className="hero-eyebrow">
+              <span className="eyebrow-dot" />
+              BUILT FOR KITCHEN EXHAUST CLEANING TEAMS
             </div>
-            <h2>Complete a job</h2>
+
+            <h1>
+              Finish the job.
+              <br />
+              <span>Without the paperwork.</span>
+            </h1>
+
+            <p className="hero-description">
+              A simpler way to document service visits, capture deficiencies,
+              organize photos, and create professional customer-ready reports.
+            </p>
+
+            <div className="hero-actions">
+              <button className="primary-cta" onClick={openDemo}>
+                Try the Demo <ArrowRight size={18} />
+              </button>
+              <a className="secondary-cta" href="#how-it-works">
+                See how it works
+              </a>
+            </div>
+
+            <div className="hero-trust">
+              <CheckCircle2 size={17} />
+              <span>Explore the interactive prototype — no account required.</span>
+            </div>
           </div>
 
-          <div className="topbar-right">
-            <span className="demo-badge">DEMO</span>
-            <div className="avatar">AM</div>
-          </div>
-        </header>
-
-        <div className="content-grid">
-          <div className="form-column">
-            <section className="intro">
-              <div>
-                <h3>Job documentation</h3>
-                <p>
-                  Record the work performed and document the results.
-                </p>
+          <div className="hero-visual">
+            <div className="visual-glow" />
+            <div className="report-window">
+              <div className="report-window-top">
+                <div className="window-dots">
+                  <i /><i /><i />
+                </div>
+                <span>HOODCLOSE / JOB CLOSEOUT</span>
+                <span className="window-status">PROTOTYPE</span>
               </div>
 
-              <div className="job-number">
-                JOB # DEMO-001
-              </div>
-            </section>
-
-            {/* JOB DETAILS */}
-
-            <section className="panel">
-              <div className="section-heading">
-                <div className="section-icon">
-                  <Building2 size={19} />
-                </div>
-
-                <div>
-                  <h3>Job details</h3>
-                  <p>
-                    Basic information about this service visit.
-                  </p>
-                </div>
-              </div>
-
-              <div className="form-grid">
-                <div className="field full">
-                  <label>Customer / Restaurant</label>
-                  <input
-                    value={customer}
-                    onChange={(e) =>
-                      setCustomer(e.target.value)
-                    }
-                  />
-                </div>
-
-                <div className="field full">
-                  <label>Service address</label>
-
-                  <div className="input-with-icon">
-                    <MapPin size={17} />
-                    <input
-                      value={address}
-                      onChange={(e) =>
-                        setAddress(e.target.value)
-                      }
-                    />
-                  </div>
-                </div>
-
-                <div className="field">
-                  <label>Technician</label>
-
-                  <div className="input-with-icon">
-                    <User size={17} />
-                    <input
-                      value={technician}
-                      onChange={(e) =>
-                        setTechnician(e.target.value)
-                      }
-                    />
-                  </div>
-                </div>
-
-                <div className="field">
-                  <label>Service date</label>
-
-                  <div className="input-with-icon">
-                    <CalendarDays size={17} />
-                    <input
-                      type="date"
-                      value={serviceDate}
-                      onChange={(e) => setServiceDate(e.target.value)}
-                    />
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            {/* INSPECTION CHECKLIST */}
-
-            <section className="panel">
-              <div className="section-heading">
-                <div className="section-icon">
-                  <ClipboardCheck size={19} />
-                </div>
-
-                <div>
-                  <h3>Inspection checklist</h3>
-                  <p>
-                    Mark each area once it has been inspected.
-                  </p>
-                </div>
-              </div>
-
-              <div className="progress-header">
-                <span>Inspection progress</span>
-                <strong>{progress}%</strong>
-              </div>
-
-              <div className="progress-track">
-                <div
-                  className="progress-fill"
-                  style={{ width: `${progress}%` }}
-                />
-              </div>
-
-              <div className="checklist">
-                {inspectionItems.map((item) => {
-                  const status = getInspectionStatus(item);
-
-                  return (
-                    <div
-                      className="inspection-row"
-                      key={item}
-                    >
-                      <span className="inspection-item-name">
-                        {item}
-                      </span>
-
-                      <select
-                        className={`inspection-status status-${status}`}
-                        value={status}
-                        onChange={(e) =>
-                          updateInspectionStatus(
-                            item,
-                            e.target.value as InspectionStatus
-                          )
-                        }
-                      >
-                        <option value="pending">
-                          Pending
-                        </option>
-                        <option value="pass">
-                          Pass
-                        </option>
-                        <option value="deficiency">
-                          Deficiency
-                        </option>
-                        <option value="not-applicable">
-                          Not applicable
-                        </option>
-                      </select>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-
-            {/* DEFICIENCIES */}
-
-            <section className="panel">
-              <div className="section-heading">
-                <div className="section-icon warning-icon">
-                  <AlertTriangle size={19} />
-                </div>
-
-                <div>
-                  <h3>Deficiencies / follow-up</h3>
-                  <p>
-                    Record an issue, identify its location, and
-                    attach supporting photos.
-                  </p>
-                </div>
-              </div>
-
-              {deficiencies.length > 0 && (
-                <div
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "12px",
-                    marginBottom: "20px",
-                  }}
-                >
-                  {deficiencies.map((item) => {
-                    const attachedPhotos =
-                      getPhotosForDeficiency(item);
-
-                    return (
-                      <div
-                        className="deficiency-item"
-                        key={item.id}
-                        style={{
-                          alignItems: "flex-start",
-                        }}
-                      >
-                        <div
-                          className="deficiency-content"
-                          style={{
-                            flex: 1,
-                            minWidth: 0,
-                            display: "flex",
-                            flexDirection: "column",
-                            alignItems: "flex-start",
-                            gap: "8px",
-                          }}
-                        >
-                          <div
-                            style={{
-                              display: "flex",
-                              alignItems: "center",
-                              gap: "8px",
-                            }}
-                          >
-                            <AlertTriangle size={17} />
-                            <strong>
-                              {item.inspectionArea}
-                            </strong>
-                          </div>
-
-                          <span>{item.description}</span>
-
-                          {attachedPhotos.length > 0 ? (
-                            <div
-                              style={{
-                                display: "grid",
-                                gridTemplateColumns:
-                                  "repeat(auto-fill, minmax(90px, 1fr))",
-                                gap: "8px",
-                                width: "100%",
-                                marginTop: "4px",
-                              }}
-                            >
-                              {attachedPhotos.map((photo) => (
-                                <div
-                                  key={photo.id}
-                                  style={{
-                                    minWidth: 0,
-                                  }}
-                                >
-                                  <img
-                                    src={photo.url}
-                                    alt={photo.name}
-                                    style={{
-                                      display: "block",
-                                      width: "100%",
-                                      height: "85px",
-                                      objectFit: "cover",
-                                      borderRadius: "7px",
-                                    }}
-                                  />
-                                  <span
-                                    style={{
-                                      display: "block",
-                                      fontSize: "11px",
-                                      marginTop: "4px",
-                                      overflow: "hidden",
-                                      textOverflow: "ellipsis",
-                                      whiteSpace: "nowrap",
-                                    }}
-                                    title={photo.name}
-                                  >
-                                    {photo.name}
-                                  </span>
-                                </div>
-                              ))}
-                            </div>
-                          ) : (
-                            <span
-                              style={{
-                                fontSize: "12px",
-                                opacity: 0.65,
-                              }}
-                            >
-                              No photos attached
-                            </span>
-                          )}
-                        </div>
-
-                        <button
-                          type="button"
-                          className="icon-button"
-                          onClick={() =>
-                            removeDeficiency(item.id)
-                          }
-                          aria-label="Remove deficiency"
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "12px",
-                }}
-              >
-                <div className="field">
-                  <label htmlFor="deficiency-area">
-                    Inspection area
-                  </label>
-
-                  <select
-                    id="deficiency-area"
-                    value={newDeficiencyArea}
-                    onChange={(e) =>
-                      setNewDeficiencyArea(e.target.value)
-                    }
-                    style={{
-                      width: "100%",
-                      padding: "11px 12px",
-                      border: "1px solid var(--border, #ddd)",
-                      borderRadius: "8px",
-                      background: "var(--input-bg, white)",
-                      fontSize: "14px",
-                    }}
-                  >
-                    {inspectionItems.map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="field">
-                  <label htmlFor="new-deficiency">
-                    Description
-                  </label>
-
-                  <textarea
-                    id="new-deficiency"
-                    placeholder="Describe the deficiency or issue..."
-                    value={newDeficiency}
-                    onChange={(e) =>
-                      setNewDeficiency(e.target.value)
-                    }
-                  />
-                </div>
-
-                <div>
-                  <label
-                    style={{
-                      display: "block",
-                      fontSize: "13px",
-                      fontWeight: 600,
-                      marginBottom: "9px",
-                    }}
-                  >
-                    Attach photos to this deficiency
-                  </label>
-
-                  {photos.length === 0 ? (
-                    <p
-                      style={{
-                        fontSize: "13px",
-                        opacity: 0.7,
-                        margin: "0 0 10px",
-                      }}
-                    >
-                      Upload job photos below first. You can
-                      then select them here.
-                    </p>
-                  ) : (
-                    <div
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns:
-                          "repeat(auto-fill, minmax(115px, 1fr))",
-                        gap: "9px",
-                      }}
-                    >
-                      {photos.map((photo) => {
-                        const isSelected =
-                          selectedPhotoIds.includes(photo.id);
-
-                        return (
-                          <label
-                            key={photo.id}
-                            style={{
-                              minWidth: 0,
-                              cursor: "pointer",
-                              border: isSelected
-                                ? "2px solid #39866a"
-                                : "1px solid #ddd",
-                              borderRadius: "8px",
-                              padding: "6px",
-                              background: isSelected
-                                ? "rgba(57, 134, 106, 0.08)"
-                                : "transparent",
-                            }}
-                          >
-                            <img
-                              src={photo.url}
-                              alt={photo.name}
-                              style={{
-                                display: "block",
-                                width: "100%",
-                                height: "75px",
-                                objectFit: "cover",
-                                borderRadius: "5px",
-                              }}
-                            />
-
-                            <div
-                              style={{
-                                display: "flex",
-                                alignItems: "center",
-                                gap: "5px",
-                                marginTop: "6px",
-                              }}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={isSelected}
-                                onChange={() =>
-                                  toggleSelectedPhoto(photo.id)
-                                }
-                              />
-
-                              <span
-                                style={{
-                                  fontSize: "11px",
-                                  overflow: "hidden",
-                                  textOverflow: "ellipsis",
-                                  whiteSpace: "nowrap",
-                                }}
-                                title={photo.name}
-                              >
-                                {photo.name}
-                              </span>
-                            </div>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={addDeficiency}
-                  disabled={!newDeficiency.trim()}
-                >
-                  <Plus size={17} />
-                  Save deficiency
-                </button>
-              </div>
-            </section>
-
-            {/* JOB PHOTOS */}
-
-            <section className="panel">
-              <div className="section-heading">
-                <div className="section-icon">
-                  <Camera size={19} />
-                </div>
-
-                <div>
-                  <h3>Job photos</h3>
-                  <p>
-                    Upload before, after, or deficiency photos.
-                    You can associate them with individual
-                    deficiencies above.
-                  </p>
-                </div>
-              </div>
-
-              <label className="upload-area">
-                <Camera size={25} />
-                <strong>Add job photos</strong>
-                <span>Choose images from your device</span>
-
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  onChange={handlePhotoUpload}
-                />
-              </label>
-
-              {photos.length > 0 && (
-                <div className="photo-gallery">
-                  {photos.map((photo) => (
-                    <div
-                      className="photo-card"
-                      key={photo.id}
-                    >
-                      <img
-                        src={photo.url}
-                        alt={photo.name}
-                      />
-
-                      <div className="photo-card-footer">
-                        <span title={photo.name}>
-                          {photo.name}
-                        </span>
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            removePhoto(photo.id)
-                          }
-                          aria-label={`Remove ${photo.name}`}
-                          className="icon-button"
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <div className="photo-count">
-                {photos.length} photo(s) selected
-              </div>
-            </section>
-          </div>
-
-          {/* LIVE REPORT PREVIEW */}
-
-          <aside className="preview-column">
-            <section className="panel preview-panel">
-              <div className="preview-heading">
-                <div>
-                  <div className="preview-eyebrow">
-                    LIVE PREVIEW
-                  </div>
-                  <h3>Service report</h3>
-                </div>
-
-                <FileText size={21} />
-              </div>
-
-              <div className="report-document">
-                <div className="report-brand">
-                  <div className="report-brand-mark">
-                    <Flame size={19} />
-                  </div>
+              <div className="report-window-body">
+                <div className="mock-report-heading">
                   <div>
-                    <span className="report-brand-name">HOODCLOSE</span>
-                    <span className="report-brand-subtitle">FIELD SERVICE DOCUMENTATION</span>
+                    <span className="mock-overline">SERVICE DOCUMENTATION</span>
+                    <h3>Service Report</h3>
+                    <p>Sample Restaurant · Salt Lake City, UT</p>
                   </div>
-                  <span className="report-type-label">SERVICE REPORT</span>
-                </div>
-
-                <div className="report-title">
-                  <div>
-                    <span className="report-kicker">JOB CLOSEOUT</span>
-                    <h2>Service Report</h2>
-                    <p>Kitchen exhaust cleaning documentation</p>
-                  </div>
-                  <div className="report-number-block">
-                    <span>REPORT NUMBER</span>
-                    <strong>DEMO-001</strong>
+                  <div className="mock-report-icon">
+                    <FileText size={25} />
                   </div>
                 </div>
 
-                <div className="report-summary-strip">
-                  <div>
-                    <strong>{passCount}</strong>
+                <div className="mock-stats">
+                  <div className="mock-stat">
+                    <strong>5</strong>
+                    <span>Areas checked</span>
+                  </div>
+                  <div className="mock-stat mock-stat-green">
+                    <strong>3</strong>
                     <span>Passed</span>
                   </div>
-                  <div>
-                    <strong>{deficiencyCount}</strong>
+                  <div className="mock-stat mock-stat-amber">
+                    <strong>2</strong>
                     <span>Deficiencies</span>
                   </div>
+                </div>
+
+                <div className="mock-section-label">INSPECTION RESULTS</div>
+                <div className="mock-check-row">
+                  <span>Hood and plenum</span>
+                  <span className="mock-pill passed">Passed</span>
+                </div>
+                <div className="mock-check-row">
+                  <span>Grease filters</span>
+                  <span className="mock-pill passed">Passed</span>
+                </div>
+                <div className="mock-check-row">
+                  <span>Exhaust ductwork</span>
+                  <span className="mock-pill deficiency">Deficiency</span>
+                </div>
+                <div className="mock-check-row">
+                  <span>Exhaust fan</span>
+                  <span className="mock-pill deficiency">Deficiency</span>
+                </div>
+
+                <div className="mock-photo-row">
+                  <div className="mock-photo-icon"><Camera size={19} /></div>
                   <div>
-                    <strong>{pendingCount}</strong>
-                    <span>Pending</span>
+                    <strong>Photo documentation</strong>
+                    <span>Photos attached to job findings</span>
                   </div>
-                  <div>
-                    <strong>{photos.length}</strong>
-                    <span>Photos</span>
-                  </div>
-                </div>
-
-                <div className="report-rule" />
-
-                <div className="report-section">
-                  <span className="report-label">
-                    CUSTOMER
-                  </span>
-
-                  <strong>
-                    {customer || "Not entered"}
-                  </strong>
-
-                  <span>
-                    {address || "No address entered"}
-                  </span>
-                </div>
-
-                <div className="report-details">
-                  <div>
-                    <span className="report-label">
-                      TECHNICIAN
-                    </span>
-                    <strong>
-                      {technician || "Not entered"}
-                    </strong>
-                  </div>
-
-                  <div>
-                    <span className="report-label">
-                      SERVICE DATE
-                    </span>
-                    <strong>{formattedServiceDate}</strong>
-                  </div>
-                </div>
-
-                <div className="report-rule" />
-
-                <div className="report-section">
-                  <h4>Inspection results</h4>
-
-                  {inspectionItems.map((item) => {
-                    const status =
-                      getInspectionStatus(item);
-
-                    return (
-                      <div
-                        className="report-check"
-                        key={item}
-                      >
-                        <span>{item}</span>
-
-                        <strong
-                          className={`report-status status-${status}`}
-                        >
-                          {getStatusLabel(status)}
-                        </strong>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="report-rule" />
-
-                <div className="report-section">
-                  <h4>Deficiencies</h4>
-
-                  {deficiencies.length === 0 ? (
-                    <span className="empty-report">
-                      No deficiencies recorded.
-                    </span>
-                  ) : (
-                    deficiencies.map((item) => {
-                      const attachedPhotos =
-                        getPhotosForDeficiency(item);
-
-                      return (
-                        <div
-                          className="report-deficiency"
-                          key={item.id}
-                          style={{
-                            marginBottom: "14px",
-                          }}
-                        >
-                          <strong
-                            style={{
-                              display: "block",
-                              marginBottom: "5px",
-                            }}
-                          >
-                            {item.inspectionArea}
-                          </strong>
-
-                          <div>{item.description}</div>
-
-                          {attachedPhotos.length > 0 && (
-                            <div
-                              style={{
-                                display: "grid",
-                                gridTemplateColumns:
-                                  "repeat(2, minmax(0, 1fr))",
-                                gap: "8px",
-                                marginTop: "9px",
-                              }}
-                            >
-                              {attachedPhotos.map((photo) => (
-                                <div
-                                  key={photo.id}
-                                  style={{
-                                    minWidth: 0,
-                                  }}
-                                >
-                                  <img
-                                    src={photo.url}
-                                    alt={photo.name}
-                                    style={{
-                                      display: "block",
-                                      width: "100%",
-                                      height: "100px",
-                                      objectFit: "contain",
-                                      borderRadius: "5px",
-                                      background: "#f1f1f1",
-                                    }}
-                                  />
-
-                                  <span
-                                    style={{
-                                      display: "block",
-                                      fontSize: "10px",
-                                      marginTop: "3px",
-                                      overflowWrap: "anywhere",
-                                    }}
-                                  >
-                                    {photo.name}
-                                  </span>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-
-                <div className="report-rule" />
-
-                <div className="report-section">
-                  <h4>Photo documentation</h4>
-
-                  {generalPhotos.length === 0 ? (
-                    <span className="empty-report">
-                      Photos associated with deficiencies are shown in their respective sections.
-                      {photos.length === 0 ? " No additional photos uploaded." : " No additional unassigned photos."}
-                    </span>
-                  ) : (
-                    <div className="report-photo-grid">
-                      {generalPhotos.map((photo) => (
-                        <div
-                          key={photo.id}
-                          className="report-photo"
-                        >
-                          <img
-                            src={photo.url}
-                            alt={photo.name}
-                          />
-                          <span>{photo.name}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className="report-signoff">
-                  <div>
-                    <span>DOCUMENTED BY</span>
-                    <strong>{technician || "Not entered"}</strong>
-                  </div>
-                  <div>
-                    <span>REPORT DATE</span>
-                    <strong>{formattedServiceDate}</strong>
-                  </div>
-                </div>
-
-                <div className="report-disclaimer">
-                  <strong>Important notice</strong>
-                  <span>
-                    This document is a service documentation summary generated by a prototype.
-                    It is not an official inspection certificate, compliance determination,
-                    or regulatory submission. Verify all findings and applicable reporting
-                    requirements independently.
-                  </span>
+                  <CheckCircle2 size={18} className="mock-photo-check" />
                 </div>
               </div>
+            </div>
+            <div className="visual-caption">
+              <span className="caption-indicator" />
+              A clearer closeout, from the field to the office.
+            </div>
+          </div>
+        </section>
 
-              <div className="preview-footer">
-                <div className="preview-status">
-                  <span
-                    className={
-                      allInspected
-                        ? "green-dot"
-                        : "orange-dot"
-                    }
-                  />
+        <section className="landing-proof-strip">
+          <div><ClipboardCheck size={20} /><span>Structured job closeouts</span></div>
+          <div><Camera size={20} /><span>Organized photo documentation</span></div>
+          <div><FileText size={20} /><span>Professional service reports</span></div>
+        </section>
 
-                  {allInspected
-                    ? "Inspection complete"
-                    : `${inspectionItems.length - inspectedCount} items remaining`}
-                </div>
+        <section className="landing-section how-section" id="how-it-works">
+          <div className="section-heading">
+            <span className="section-eyebrow">A BETTER WAY TO CLOSE OUT</span>
+            <h2>From finished service to finished report.</h2>
+            <p>Keep the important details together in one straightforward workflow.</p>
+          </div>
 
-                <button
-                  className="primary-button"
-                  onClick={() => window.print()}
-                >
-                  <FileText size={17} />
-                  Print / Save PDF
-                </button>
+          <div className="workflow-grid">
+            <article className="workflow-card">
+              <div className="workflow-number">01</div>
+              <div className="workflow-icon"><ClipboardCheck size={23} /></div>
+              <h3>Document the job</h3>
+              <p>Record customer, location, technician, service date, and inspection results.</p>
+            </article>
+            <article className="workflow-card">
+              <div className="workflow-number">02</div>
+              <div className="workflow-icon"><Camera size={23} /></div>
+              <h3>Capture the details</h3>
+              <p>Record deficiencies and attach supporting photos to the relevant findings.</p>
+            </article>
+            <article className="workflow-card">
+              <div className="workflow-number">03</div>
+              <div className="workflow-icon"><FileText size={23} /></div>
+              <h3>Create the report</h3>
+              <p>Review a clean service report that can be printed or saved as a PDF.</p>
+            </article>
+          </div>
+        </section>
+
+        <section className="landing-section features-section" id="features">
+          <div className="features-copy">
+            <span className="section-eyebrow">LESS FRICTION. BETTER RECORDS.</span>
+            <h2>The details of every job, organized.</h2>
+            <p>
+              HoodClose is designed around the work that happens after a
+              kitchen exhaust cleaning visit: documenting what was done,
+              recording what needs attention, and preparing clear information
+              for the customer.
+            </p>
+            <button className="primary-cta" onClick={openDemo}>
+              Explore the Demo <ArrowRight size={18} />
+            </button>
+          </div>
+
+          <div className="feature-list">
+            <div className="feature-item">
+              <CheckCircle2 size={20} />
+              <div>
+                <h3>Inspection checklist</h3>
+                <p>Track each area with clear pass, deficiency, and not-applicable statuses.</p>
               </div>
-            </section>
-          </aside>
-        </div>
+            </div>
+            <div className="feature-item">
+              <CheckCircle2 size={20} />
+              <div>
+                <h3>Deficiency tracking</h3>
+                <p>Describe findings and associate relevant photos with each one.</p>
+              </div>
+            </div>
+            <div className="feature-item">
+              <CheckCircle2 size={20} />
+              <div>
+                <h3>Customer-ready reports</h3>
+                <p>Preview the report and print or save it as a PDF.</p>
+              </div>
+            </div>
+          </div>
+        </section>
 
-        <footer className="footer">
-          HoodClose Prototype · Built for simpler field
-          documentation
-        </footer>
+        <section className="landing-final-cta">
+          <span className="section-eyebrow">TAKE A LOOK AROUND</span>
+          <h2>See how a simpler closeout could work.</h2>
+          <p>Try the interactive HoodClose prototype. No sign-up needed.</p>
+          <button className="primary-cta" onClick={openDemo}>
+            Try the Demo <ArrowRight size={18} />
+          </button>
+        </section>
       </main>
+
+      <footer className="landing-footer">
+        <a className="landing-brand footer-brand" href="#">
+          <div className="landing-brand-icon"><ShieldCheck size={20} /></div>
+          <span>Hood<span>Close</span></span>
+        </a>
+        <p>© {new Date().getFullYear()} HoodClose · An interactive product prototype</p>
+      </footer>
     </div>
   );
 }
