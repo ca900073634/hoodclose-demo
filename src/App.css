@@ -905,4 +905,98 @@ textarea {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
+  /* Inspection status controls */
+
+  .inspection-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid #edf0ed;
+    min-width: 0;
+  }
+
+  .inspection-row:last-child {
+    border-bottom: none;
+  }
+
+  .inspection-item-name {
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 500;
+    color: #27342c;
+  }
+
+  .inspection-status {
+    flex-shrink: 0;
+    width: 145px;
+    max-width: 48%;
+    padding: 8px 10px;
+    border: 1px solid #dce4de;
+    border-radius: 6px;
+    background: white;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .inspection-status.status-pending {
+    color: #78827b;
+  }
+
+  .inspection-status.status-pass {
+    color: #287348;
+    background: #eff8f1;
+    border-color: #cce7d3;
+  }
+
+  .inspection-status.status-deficiency {
+    color: #a34b36;
+    background: #fff3ef;
+    border-color: #f1d0c6;
+  }
+
+  .inspection-status.status-not-applicable {
+    color: #68736b;
+    background: #f2f4f2;
+  }
+
+  /* Report status labels */
+
+  .report-status {
+    font-size: 10px;
+    white-space: nowrap;
+  }
+
+  .report-status.status-pass {
+    color: #287348;
+  }
+
+  .report-status.status-deficiency {
+    color: #b14b36;
+  }
+
+  .report-status.status-not-applicable {
+    color: #68736b;
+  }
+
+  .report-status.status-pending {
+    color: #a16d27;
+  }
+
+  @media (max-width: 480px) {
+    .inspection-row {
+      align-items: flex-start;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .inspection-status {
+      width: 100%;
+      max-width: 100%;
+    }
+  }
+
 }
+

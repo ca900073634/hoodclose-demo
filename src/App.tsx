@@ -25,6 +25,12 @@ const inspectionItems = [
   "Access panels",
 ];
 
+type InspectionStatus =
+  | "pending"
+  | "pass"
+  | "deficiency"
+  | "not-applicable";
+
 type Deficiency = {
   id: number;
   description: string;
@@ -40,17 +46,38 @@ function App() {
   const [customer, setCustomer] = useState("Sample Restaurant");
   const [address, setAddress] = useState("123 Main Street, Salt Lake City, UT");
   const [technician, setTechnician] = useState("Alex Morgan");
-  const [completed, setCompleted] = useState<string[]>([]);
+  const [inspectionStatus, setInspectionStatus] = useState<
+    Record<string, InspectionStatus>
+  >({});
   const [deficiencies, setDeficiencies] = useState<Deficiency[]>([]);
   const [newDeficiency, setNewDeficiency] = useState("");
   const [photos, setPhotos] = useState<JobPhoto[]>([]);
 
-  const toggleItem = (item: string) => {
-    setCompleted((current) =>
-      current.includes(item)
-        ? current.filter((value) => value !== item)
-        : [...current, item]
-    );
+  const updateInspectionStatus = (
+    item: string,
+    status: InspectionStatus
+  ) => {
+    setInspectionStatus((current) => ({
+      ...current,
+      [item]: status,
+    }));
+  };
+
+  const getInspectionStatus = (item: string): InspectionStatus => {
+    return inspectionStatus[item] ?? "pending";
+  };
+
+  const getStatusLabel = (status: InspectionStatus) => {
+    switch (status) {
+      case "pass":
+        return "Pass";
+      case "deficiency":
+        return "Deficiency";
+      case "not-applicable":
+        return "Not applicable";
+      default:
+        return "Pending";
+    }
   };
 
   const addDeficiency = () => {
@@ -106,9 +133,14 @@ const removePhoto = (id: string) => {
   setPhotos((current) => current.filter((photo) => photo.id !== id));
 };
 
-  const allComplete = completed.length === inspectionItems.length;
+  const inspectedCount = inspectionItems.filter(
+    (item) => getInspectionStatus(item) !== "pending"
+  ).length;
+
+  const allInspected = inspectedCount === inspectionItems.length;
+
   const progress = Math.round(
-    (completed.length / inspectionItems.length) * 100
+    (inspectedCount / inspectionItems.length) * 100
   );
 
   return (
@@ -238,22 +270,31 @@ const removePhoto = (id: string) => {
               </div>
 
               <div className="checklist">
-                {inspectionItems.map((item) => (
-                  <label className="check-row" key={item}>
-                    <input
-                      type="checkbox"
-                      checked={completed.includes(item)}
-                      onChange={() => toggleItem(item)}
-                    />
-                    <span className="custom-check">
-                      <CheckCircle2 size={17} />
-                    </span>
-                    <span className="check-label">{item}</span>
-                    <span className="check-status">
-                      {completed.includes(item) ? "Completed" : "Pending"}
-                    </span>
-                  </label>
-                ))}
+                {inspectionItems.map((item) => {
+                  const status = getInspectionStatus(item);
+
+                  return (
+                    <div className="inspection-row" key={item}>
+                      <span className="inspection-item-name">{item}</span>
+
+                      <select
+                        className={`inspection-status status-${status}`}
+                        value={status}
+                        onChange={(e) =>
+                          updateInspectionStatus(
+                            item,
+                            e.target.value as InspectionStatus
+                          )
+                        }
+                      >
+                        <option value="pending">Pending</option>
+                        <option value="pass">Pass</option>
+                        <option value="deficiency">Deficiency</option>
+                        <option value="not-applicable">Not applicable</option>
+                      </select>
+                    </div>
+                  );
+                })}
               </div>
             </section>
 
@@ -392,19 +433,20 @@ const removePhoto = (id: string) => {
                 <div className="report-rule" />
 
                 <div className="report-section">
-                  <h4>Inspection checklist</h4>
-                  {inspectionItems.map((item) => (
-                    <div className="report-check" key={item}>
-                      <span>{item}</span>
-                      <strong
-                        className={
-                          completed.includes(item) ? "done" : "pending"
-                        }
-                      >
-                        {completed.includes(item) ? "Complete" : "Pending"}
-                      </strong>
-                    </div>
-                  ))}
+                  <h4>Inspection results</h4>
+
+                  {inspectionItems.map((item) => {
+                    const status = getInspectionStatus(item);
+
+                    return (
+                      <div className="report-check" key={item}>
+                        <span>{item}</span>
+                        <strong className={`report-status status-${status}`}>
+                          {getStatusLabel(status)}
+                        </strong>
+                      </div>
+                    );
+                  })}
                 </div>
 
                 <div className="report-rule" />
@@ -453,10 +495,10 @@ const removePhoto = (id: string) => {
 
               <div className="preview-footer">
                 <div className="preview-status">
-                  <span className={allComplete ? "green-dot" : "orange-dot"} />
-                  {allComplete
-                    ? "Checklist complete"
-                    : `${inspectionItems.length - completed.length} items remaining`}
+                  <span className={allInspected ? "green-dot" : "orange-dot"} />
+                  {allInspected
+                    ? "Inspection complete"
+                    : `${inspectionItems.length - inspectedCount} items remaining`}
                 </div>
 
                 <button
